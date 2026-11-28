@@ -1,0 +1,163 @@
+# RAGNEX
+
+**A retrieval-augmented generation platform built to give answers you can check.**
+Every answer comes with its sources and a confidence score, and retrieval keeps working when one search method misses.
+
+Most RAG demos run one vector search and hope the right chunk comes back. RAGNEX layers several retrieval methods, fuses them, reranks the result, and shows exactly where each answer came from. On top of that, it builds a **knowledge graph** of every document, so it knows how documents relate to each other, not just what each one says.
+
+🏆 **1st place, Synthetix 4.0 (VIT Chennai), out of 350+ teams.** Hybrid RAG (vector + graph database) with verified citations.
+
+---
+
+## How it works
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#E8F0FE','primaryBorderColor':'#A7C4F2','lineColor':'#9AA5B1','fontFamily':'Inter, sans-serif'}}}%%
+flowchart LR
+    U([User question]):::user --> QC[Query correction]:::llm
+    QC --> QE[Query expansion<br/>3 variations]:::llm
+    QE --> D[Dense search<br/>Qdrant]:::ret
+    QE --> S[Sparse search<br/>BM25]:::ret
+    D --> F[Reciprocal Rank<br/>Fusion]:::fuse
+    S --> F
+    F --> R[Cross-encoder<br/>rerank]:::fuse
+    R --> G[Answer generation<br/>Groq LLM]:::llm
+    G --> A([Answer + citations<br/>+ confidence]):::out
+
+    subgraph Ingestion
+      direction LR
+      UP([Upload PDF / DOCX / CSV / TXT]):::user --> EX[Extract]:::ing --> CH[Token-aware chunking]:::ing --> EM[Embed]:::ing
+      CH --> KG[(Neo4j<br/>knowledge graph)]:::store
+    end
+    EM --> D
+    CH --> S
+
+    classDef user fill:#FDE2E4,stroke:#F4A6AE,color:#333
+    classDef llm fill:#E2ECFD,stroke:#A7C4F2,color:#333
+    classDef ret fill:#E3F6EC,stroke:#9ED9B8,color:#333
+    classDef fuse fill:#FFF4DC,stroke:#F2D28B,color:#333
+    classDef ing fill:#EFE7FB,stroke:#C6B1EE,color:#333
+    classDef store fill:#E6F4F8,stroke:#9CCFDD,color:#333
+    classDef out fill:#E3F6EC,stroke:#7CC79F,color:#333
+```
+
+### Retrieval pipeline
+1. **Query correction:** fixes typos using the names of the indexed documents as hints.
+2. **Query expansion:** the LLM writes 3 alternative phrasings of the question.
+3. **Hybrid search:** dense (semantic) search in Qdrant plus sparse (keyword) search with BM25, run for every phrasing.
+4. **Reciprocal Rank Fusion:** merges all the ranked lists without depending on any one scoring scale.
+5. **Cross-encoder reranking:** `ms-marco-MiniLM-L-6-v2` scores each query–chunk pair to set the final order.
+6. **Grounded generation:** the LLM answers only from the top chunks and returns citations and a confidence score.
+
+### Why hybrid
+Semantic search alone misses exact terms: table values, IDs, product names. Keyword search alone misses paraphrases. Running both and fusing them closes each other's blind spots.
+
+---
+
+## The knowledge graph: how documents relate to each other
+
+Vector search treats every chunk as an isolated piece of text. It can tell you a chunk *looks like* your question, but not that a battery report and an EV-policy document talk about the same supplier. RAGNEX builds a **Neo4j knowledge graph** of every uploaded document so those connections are explicit.
+
+**What happens when a document is uploaded:**
+1. A `Document` node is created, and each chunk becomes a `Chunk` node linked by `HAS_CHUNK`.
+2. An LLM reads every chunk and extracts **entities** (people, organisations, products, machines, metrics, places, events) and the **relationships** between them.
+3. Entities are merged across the whole corpus (`name + type` key). "Tesla" in one file and "Tesla" in another become one node that tracks how often it's mentioned.
+4. Relationships are stored as `RELATED_TO` edges with their type, the sentence they came from, and a weight that grows each time the link is seen again.
+5. After each upload, the graph links the corpus together:
+   - `SHARES_ENTITIES` connects **documents** that mention 2+ of the same entities.
+   - `SIMILAR_TO` connects **chunks from different documents** that talk about the same entities.
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'lineColor':'#9AA5B1','fontFamily':'Inter, sans-serif'}}}%%
+flowchart LR
+    D1[Document A]:::doc -- HAS_CHUNK --> C1[Chunk]:::chunk
+    D2[Document B]:::doc -- HAS_CHUNK --> C2[Chunk]:::chunk
+    C1 -- MENTIONS --> E1((Entity)):::ent
+    C2 -- MENTIONS --> E1
+    E1 -- RELATED_TO --> E2((Entity)):::ent
+    C1 <-. SIMILAR_TO .-> C2
+    D1 <-. SHARES_ENTITIES .-> D2
+
+    classDef doc fill:#FDE2E4,stroke:#F4A6AE,color:#333
+    classDef chunk fill:#E2ECFD,stroke:#A7C4F2,color:#333
+    classDef ent fill:#FFF4DC,stroke:#F2D28B,color:#333
+```
+
+**Why it matters:** the system knows which documents are connected, through which entities, and how strongly. This is the cross-document view that plain vector RAG doesn't have, and it's browsable in the **Knowledge Graph** page and through the `/graph` API.
+
+Graph sync runs as a background task, so uploads stay fast. Unique constraints and indexes on documents, chunks and entities keep merges cheap as the corpus grows.
+
+---
+
+## Features
+- **Document ingestion:** PDF, DOCX, CSV and TXT, with each stage's output saved (raw → extracted → chunks → embeddings) so it can be inspected and debugged.
+- **Knowledge graph:** LLM entity and relationship extraction into Neo4j, with a graph explorer in the UI.
+- **Workspace:** chat over all documents or a single one, with an evidence panel for every answer.
+- **Insights dashboard:** retrieval quality, dense vs sparse vs hybrid hit breakdown, chunk quality, and per-document contribution.
+- **Ops dashboard:** live request count, error and latency telemetry from `/metrics`.
+- **Evaluation:** RAGAS evaluation script, run in CI with GitHub Actions.
+- **Self-cleaning index:** a file watcher removes a deleted document's artifacts and index entries.
+
+## Tech stack
+| Layer | Tools |
+|---|---|
+| Backend | Python, FastAPI, Uvicorn |
+| Retrieval | Qdrant, BM25 (`rank-bm25`), SentenceTransformers (`bge-base-en-v1.5`), cross-encoder reranker |
+| LLM | Groq (`llama-3.1-8b-instant`) |
+| Graph | Neo4j |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Recharts |
+| Eval / CI | RAGAS, GitHub Actions |
+
+---
+
+## Run it locally
+
+**Requirements:** Python 3.10+, Node 18+, a [Groq API key](https://console.groq.com), and optionally Neo4j for the knowledge graph.
+
+```bash
+# Backend
+cd backend
+python -m venv venv
+venv\Scripts\activate          # Windows  (macOS/Linux: source venv/bin/activate)
+pip install -r requirements.txt
+cp .env.example .env           # then add your own keys
+uvicorn main:app --port 8000
+
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev                    # http://localhost:5173
+```
+
+> The login screen uses demo accounts defined in `frontend/src/pages/Login.tsx`. It's a UI role switch (admin / user), not real authentication.
+
+## API
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/upload` | Ingest a document (streams pipeline progress as SSE) |
+| `POST` | `/ask` | Ask a question → answer, citations, confidence |
+| `GET` | `/insights/*` | Retrieval quality, trends, document stats |
+| `GET` | `/graph/*` | Knowledge-graph health, stats, subgraph |
+| `GET` | `/health`, `/metrics` | Health check and live telemetry |
+
+## Project structure
+```
+backend/
+  api/        route modules (upload, insights, workspace, graph)
+  services/   chunking, embedding, retrieval, generation, storage, observer
+  graph/      Neo4j connection, schema, entity extraction, sync
+  scripts/    RAGAS evaluation
+frontend/
+  src/pages/  Overview, Pipeline, Workspace, Insights, Knowledge Graph, Ops, Eval
+docs/         architecture, system design, backend and frontend notes
+```
+
+## Design notes and known limits
+Full write-ups are in [`docs/architecture.md`](docs/architecture.md) and [`docs/system-design.md`](docs/system-design.md).
+- Qdrant runs in local embedded mode, so it's single-instance. Scaling out means moving to Qdrant server.
+- Analytics and history are stored as JSON files. A relational store is the next step.
+- The confidence score is a heuristic (reranker score + similarity + source dominance), not a calibrated model.
+
+---
+
+Built by [Hemalatha M](https://github.com/hemalatha-0307).
