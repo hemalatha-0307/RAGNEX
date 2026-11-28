@@ -15,25 +15,29 @@ Most RAG demos run one vector search and hope the right chunk comes back. RAGNEX
 ## ⚙️ How it works
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'primaryColor':'#E8F0FE','primaryBorderColor':'#A7C4F2','lineColor':'#9AA5B1','fontFamily':'Inter, sans-serif'}}}%%
+%%{init: {'theme':'base','themeVariables':{'lineColor':'#9AA5B1','fontFamily':'Inter, sans-serif','clusterBkg':'#FAFBFC','clusterBorder':'#D8DEE4'},'flowchart':{'nodeSpacing':18,'rankSpacing':34,'curve':'basis'}}}%%
 flowchart LR
-    U([User question]):::user --> QC[Query correction]:::llm
-    QC --> QE[Query expansion<br/>3 variations]:::llm
-    QE --> D[Dense search<br/>Qdrant]:::ret
-    QE --> S[Sparse search<br/>BM25]:::ret
-    D --> F[Reciprocal Rank<br/>Fusion]:::fuse
-    S --> F
-    F --> R[Cross-encoder<br/>rerank]:::fuse
-    R --> G[Answer generation<br/>Groq LLM]:::llm
-    G --> A([Answer + citations<br/>+ confidence]):::out
-
-    subgraph Ingestion
+    subgraph ING["📥 Ingestion"]
       direction LR
-      UP([Upload PDF / DOCX / CSV / TXT]):::user --> EX[Extract]:::ing --> CH[Token-aware chunking]:::ing --> EM[Embed]:::ing
+      UP([Upload PDF / DOCX / CSV / TXT]):::user --> EX[Extract]:::ing --> CH[Token-aware<br/>chunking]:::ing --> EM[Embed]:::ing
       CH --> KG[(Neo4j<br/>knowledge graph)]:::store
     end
-    EM --> D
-    CH --> S
+    subgraph QRY["💬 Question"]
+      direction LR
+      U([User question]):::user --> QC[Query correction]:::llm --> QE[Query expansion<br/>3 variations]:::llm
+    end
+    subgraph SRCH["🔍 Hybrid search"]
+      direction TB
+      D[Dense search<br/>Qdrant]:::ret
+      S[Sparse search<br/>BM25]:::ret
+    end
+    subgraph ANS["✅ Answer"]
+      direction TB
+      F[Reciprocal Rank<br/>Fusion]:::fuse --> R[Cross-encoder<br/>rerank]:::fuse --> G[Answer generation<br/>Groq LLM]:::llm --> A([Answer + citations<br/>+ confidence]):::out
+    end
+    ING -- indexes --> SRCH
+    QRY -- queries --> SRCH
+    SRCH --> ANS
 
     classDef user fill:#FDE2E4,stroke:#F4A6AE,color:#333
     classDef llm fill:#E2ECFD,stroke:#A7C4F2,color:#333
