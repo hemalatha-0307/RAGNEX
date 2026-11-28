@@ -169,4 +169,8 @@ Full write-ups are in [`docs/architecture.md`](docs/architecture.md) and [`docs/
 
 ---
 
-Built by [Hemalatha M](https://github.com/hemalatha-0307).
+## 👩‍💻 Author
+**Hemalatha M**  
+*I build AI that people rely on, and the systems that keep it honest.*
+
+[GitHub](https://github.com/hemalatha-0307) · [LinkedIn](https://www.linkedin.com/in/hemalatha-m07)
