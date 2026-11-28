@@ -1,6 +1,9 @@
 # RAGNEX
 
 **A retrieval-augmented generation platform built to give answers you can check.**
+
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white) ![Neo4j](https://img.shields.io/badge/Neo4j-4581C3?logo=neo4j&logoColor=white) ![Qdrant](https://img.shields.io/badge/Qdrant-DC244C?logo=qdrant&logoColor=white) ![Groq](https://img.shields.io/badge/Groq-F55036?logoColor=white) ![Hugging Face](https://img.shields.io/badge/Hugging_Face-FFD21E?logo=huggingface&logoColor=black)
+
 Every answer comes with its sources and a confidence score, and retrieval keeps working when one search method misses.
 
 Most RAG demos run one vector search and hope the right chunk comes back. RAGNEX layers several retrieval methods, fuses them, reranks the result, and shows exactly where each answer came from. On top of that, it builds a **knowledge graph** of every document, so it knows how documents relate to each other, not just what each one says.
