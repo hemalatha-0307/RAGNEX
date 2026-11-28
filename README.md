@@ -9,7 +9,7 @@ Most RAG demos run one vector search and hope the right chunk comes back. RAGNEX
 
 ---
 
-## How it works
+## ⚙️ How it works
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#E8F0FE','primaryBorderColor':'#A7C4F2','lineColor':'#9AA5B1','fontFamily':'Inter, sans-serif'}}}%%
@@ -41,7 +41,7 @@ flowchart LR
     classDef out fill:#E3F6EC,stroke:#7CC79F,color:#333
 ```
 
-### Retrieval pipeline
+### 🔍 Retrieval pipeline
 1. **Query correction:** fixes typos using the names of the indexed documents as hints.
 2. **Query expansion:** the LLM writes 3 alternative phrasings of the question.
 3. **Hybrid search:** dense (semantic) search in Qdrant plus sparse (keyword) search with BM25, run for every phrasing.
@@ -49,16 +49,16 @@ flowchart LR
 5. **Cross-encoder reranking:** `ms-marco-MiniLM-L-6-v2` scores each query–chunk pair to set the final order.
 6. **Grounded generation:** the LLM answers only from the top chunks and returns citations and a confidence score.
 
-### Why hybrid
+### 💡 Why hybrid
 Semantic search alone misses exact terms: table values, IDs, product names. Keyword search alone misses paraphrases. Running both and fusing them closes each other's blind spots.
 
 ---
 
-## The knowledge graph: how documents relate to each other
+## 🕸️ The knowledge graph: how documents relate to each other
 
 Vector search treats every chunk as an isolated piece of text. It can tell you a chunk *looks like* your question, but not that a battery report and an EV-policy document talk about the same supplier. RAGNEX builds a **Neo4j knowledge graph** of every uploaded document so those connections are explicit.
 
-**What happens when a document is uploaded:**
+**📥 What happens when a document is uploaded:**
 1. A `Document` node is created, and each chunk becomes a `Chunk` node linked by `HAS_CHUNK`.
 2. An LLM reads every chunk and extracts **entities** (people, organisations, products, machines, metrics, places, events) and the **relationships** between them.
 3. Entities are merged across the whole corpus (`name + type` key). "Tesla" in one file and "Tesla" in another become one node that tracks how often it's mentioned.
@@ -83,13 +83,15 @@ flowchart LR
     classDef ent fill:#FFF4DC,stroke:#F2D28B,color:#333
 ```
 
-**Why it matters:** the system knows which documents are connected, through which entities, and how strongly. This is the cross-document view that plain vector RAG doesn't have, and it's browsable in the **Knowledge Graph** page and through the `/graph` API.
+**🎯 Why it matters:** the system knows which documents are connected, through which entities, and how strongly. This is the cross-document view that plain vector RAG doesn't have, and it's browsable in the **Knowledge Graph** page and through the `/graph` API.
+
+**🚧 In progress: graph-aware retrieval.** The Synthetix 4.0 version of RAGNEX already retrieves through the graph: after hybrid search finds the top chunks, it follows their `SIMILAR_TO` and shared-entity links to pull in related evidence from other documents before reranking. That retrieval layer is being merged into this codebase.
 
 Graph sync runs as a background task, so uploads stay fast. Unique constraints and indexes on documents, chunks and entities keep merges cheap as the corpus grows.
 
 ---
 
-## Features
+## ✨ Features
 - **Document ingestion:** PDF, DOCX, CSV and TXT, with each stage's output saved (raw → extracted → chunks → embeddings) so it can be inspected and debugged.
 - **Knowledge graph:** LLM entity and relationship extraction into Neo4j, with a graph explorer in the UI.
 - **Workspace:** chat over all documents or a single one, with an evidence panel for every answer.
@@ -98,7 +100,7 @@ Graph sync runs as a background task, so uploads stay fast. Unique constraints a
 - **Evaluation:** RAGAS evaluation script, run in CI with GitHub Actions.
 - **Self-cleaning index:** a file watcher removes a deleted document's artifacts and index entries.
 
-## Tech stack
+## 🛠️ Tech stack
 | Layer | Tools |
 |---|---|
 | Backend | Python, FastAPI, Uvicorn |
@@ -110,7 +112,7 @@ Graph sync runs as a background task, so uploads stay fast. Unique constraints a
 
 ---
 
-## Run it locally
+## 🚀 Run it locally
 
 **Requirements:** Python 3.10+, Node 18+, a [Groq API key](https://console.groq.com), and optionally Neo4j for the knowledge graph.
 
@@ -131,7 +133,7 @@ npm run dev                    # http://localhost:5173
 
 > The login screen uses demo accounts defined in `frontend/src/pages/Login.tsx`. It's a UI role switch (admin / user), not real authentication.
 
-## API
+## 🔌 API
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `POST` | `/upload` | Ingest a document (streams pipeline progress as SSE) |
@@ -140,7 +142,7 @@ npm run dev                    # http://localhost:5173
 | `GET` | `/graph/*` | Knowledge-graph health, stats, subgraph |
 | `GET` | `/health`, `/metrics` | Health check and live telemetry |
 
-## Project structure
+## 📁 Project structure
 ```
 backend/
   api/        route modules (upload, insights, workspace, graph)
@@ -152,7 +154,7 @@ frontend/
 docs/         architecture, system design, backend and frontend notes
 ```
 
-## Design notes and known limits
+## 📐 Design notes and known limits
 Full write-ups are in [`docs/architecture.md`](docs/architecture.md) and [`docs/system-design.md`](docs/system-design.md).
 - Qdrant runs in local embedded mode, so it's single-instance. Scaling out means moving to Qdrant server.
 - Analytics and history are stored as JSON files. A relational store is the next step.
