@@ -30,6 +30,7 @@ flowchart LR
       direction TB
       D[Dense search<br/>Qdrant]:::ret
       S[Sparse search<br/>BM25]:::ret
+      GE[🕸️ Graph expansion<br/>Neo4j links]:::store
     end
     subgraph ANS["✅ Answer"]
       direction TB
@@ -52,9 +53,10 @@ flowchart LR
 1. **Query correction:** fixes typos using the names of the indexed documents as hints.
 2. **Query expansion:** the LLM writes 3 alternative phrasings of the question.
 3. **Hybrid search:** dense (semantic) search in Qdrant plus sparse (keyword) search with BM25, run for every phrasing.
-4. **Reciprocal Rank Fusion:** merges all the ranked lists without depending on any one scoring scale.
-5. **Cross-encoder reranking:** `ms-marco-MiniLM-L-6-v2` scores each query–chunk pair to set the final order.
-6. **Grounded generation:** the LLM answers only from the top chunks and returns citations and a confidence score.
+4. **Graph expansion:** from the top chunks, follows `SIMILAR_TO` and shared-entity links in Neo4j to add related evidence from connected documents.
+5. **Reciprocal Rank Fusion:** merges all the ranked lists without depending on any one scoring scale.
+6. **Cross-encoder reranking:** `ms-marco-MiniLM-L-6-v2` scores each query–chunk pair to set the final order.
+7. **Grounded generation:** the LLM answers only from the top chunks and returns citations and a confidence score.
 
 ### 💡 Why hybrid
 Semantic search alone misses exact terms: table values, IDs, product names. Keyword search alone misses paraphrases. Running both and fusing them closes each other's blind spots.
@@ -92,7 +94,7 @@ flowchart LR
 
 **🎯 Why it matters:** the system knows which documents are connected, through which entities, and how strongly. This is the cross-document view that plain vector RAG doesn't have, and it's browsable in the **Knowledge Graph** page and through the `/graph` API.
 
-**🚧 In progress: graph-aware retrieval.** The Synthetix 4.0 version of RAGNEX already retrieves through the graph: after hybrid search finds the top chunks, it follows their `SIMILAR_TO` and shared-entity links to pull in related evidence from other documents before reranking. That retrieval layer is being merged into this codebase.
+**🔗 Graph-aware retrieval:** after hybrid search finds the top chunks, RAGNEX follows their `SIMILAR_TO` and shared-entity links in Neo4j to pull in related evidence from other documents before reranking. Answers can draw on connected documents, not just the closest text match.
 
 Graph sync runs as a background task, so uploads stay fast. Unique constraints and indexes on documents, chunks and entities keep merges cheap as the corpus grows.
 
@@ -100,7 +102,7 @@ Graph sync runs as a background task, so uploads stay fast. Unique constraints a
 
 ## ✨ Features
 - **Document ingestion:** PDF, DOCX, CSV and TXT, with each stage's output saved (raw → extracted → chunks → embeddings) so it can be inspected and debugged.
-- **Knowledge graph:** LLM entity and relationship extraction into Neo4j, with a graph explorer in the UI.
+- **Knowledge graph:** LLM entity and relationship extraction into Neo4j, used during retrieval to bring in evidence from connected documents, with a graph explorer in the UI.
 - **Workspace:** chat over all documents or a single one, with an evidence panel for every answer.
 - **Insights dashboard:** retrieval quality, dense vs sparse vs hybrid hit breakdown, chunk quality, and per-document contribution.
 - **Ops dashboard:** live request count, error and latency telemetry from `/metrics`.
@@ -164,7 +166,7 @@ docs/         architecture, system design, backend and frontend notes
 ## 📐 Design notes and known limits
 Full write-ups are in [`docs/architecture.md`](docs/architecture.md) and [`docs/system-design.md`](docs/system-design.md).
 - Qdrant runs in local embedded mode, so it's single-instance. Scaling out means moving to Qdrant server.
-- Analytics and history are stored as JSON files. A relational store is the next step.
+- Analytics and history are stored as JSON files, which works for a single instance but not for many concurrent users.
 - The confidence score is a heuristic (reranker score + similarity + source dominance), not a calibrated model.
 
 ---
