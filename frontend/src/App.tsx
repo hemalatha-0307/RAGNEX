@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Zap, Database, Layers, User, Activity, Workflow, Search, TerminalSquare, PanelRightClose, PanelRightOpen, X, Network, MessageSquare } from 'lucide-react';
+import { Zap, User, Activity, Workflow, TerminalSquare, PanelRightOpen, X, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from './lib/utils';
 import { InsightsRailProvider, useInsightsRail } from './context/InsightsRailContext';

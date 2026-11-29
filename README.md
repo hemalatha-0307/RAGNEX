@@ -106,7 +106,7 @@ Graph sync runs as a background task, so uploads stay fast. Unique constraints a
 - **Workspace:** chat over all documents or a single one, with an evidence panel for every answer.
 - **Insights dashboard:** retrieval quality, dense vs sparse vs hybrid hit breakdown, chunk quality, and per-document contribution.
 - **Ops dashboard:** live request count, error and latency telemetry from `/metrics`.
-- **Evaluation:** RAGAS evaluation script, run in CI with GitHub Actions.
+- **Evaluation:** RAGAS evaluation script, plus a GitHub Actions workflow that builds the frontend and checks the backend on every push.
 - **Self-cleaning index:** a file watcher removes a deleted document's artifacts and index entries.
 
 ## 🛠️ Tech stack

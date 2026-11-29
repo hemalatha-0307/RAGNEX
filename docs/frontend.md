@@ -34,49 +34,17 @@ Core layout pieces:
 - `InsightsRailProvider`: global context for side-rail content and open/close state.
 
 ## Route Map
-### `/`
-Overview page.
+The app has two layouts, chosen by the role selected at login.
 
-Purpose:
+### Admin layout
+- `/` Pipeline: select files, trigger upload/indexing, show pipeline stage progress and logs.
+- `/knowledge` Knowledge Graph: graph health, stats, and a subgraph explorer for documents, entities and their links.
+- `/insights` Insights: KPI cards, document intelligence, quality trends, and outcome breakdowns from the analytics endpoints.
+- `/ops` Ops: polls `/metrics` to show throughput, latency, errors, uptime, and a live telemetry rail.
+- Workspace Chat: a floating chat panel available on every admin page.
 
-- Present system identity and architectural narrative.
-- Show static high-level benchmark and topology visuals.
-
-### `/pipeline`
-Document ingestion page.
-
-Purpose:
-
-- Select files.
-- Trigger upload/indexing.
-- Show pipeline stage progress and logs.
-
-### `/workspace`
-Question-answering surface.
-
-Purpose:
-
-- Maintain chat-like sessions.
-- Send questions to `/ask`.
-- Render answers and metadata.
-- Show evidence chunks and citation details.
-
-### `/insights`
-Analytics dashboard.
-
-Purpose:
-
-- Query backend analytics endpoints.
-- Render KPI cards, document intelligence, quality trends, and outcome breakdowns.
-
-### `/ops`
-Operations dashboard.
-
-Purpose:
-
-- Poll `/metrics`.
-- Visualize throughput, latency, errors, and uptime.
-- Show a live log-like telemetry rail.
+### User layout
+- Workspace: chat-like sessions that send questions to `/ask`, render answers, and show evidence chunks and citation details.
 
 ## State Model
 ### Global shared state
@@ -142,6 +110,13 @@ The Insights page requests:
 - `/insights/document-stats`
 - `/insights/outcome-breakdown`
 
+### Knowledge Graph
+The Knowledge Graph page requests:
+
+- `/graph/health`
+- `/graph/stats`
+- `/graph/subgraph`
+
 ### Ops
 The Ops page polls:
 
@@ -179,11 +154,3 @@ Framer Motion is used for:
 - No shared API client abstraction or environment-based configuration.
 - Upload flow does not consume the backend SSE stream.
 - Workspace document filtering is implicit and easy to miss.
-- Some overview metrics are static/demo values rather than live backend data.
-
-## Recommended Frontend Improvements
-- Add a central `api.ts` client with environment-based base URL.
-- Replace simulated upload stages with real SSE consumption.
-- Add an explicit document picker in Workspace.
-- Surface currently selected document near the input box.
-- Normalize backend and frontend session models if multi-device or multi-user support is needed.

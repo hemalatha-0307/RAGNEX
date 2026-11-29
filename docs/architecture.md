@@ -1,13 +1,13 @@
 # RAGNEX Architecture
 
 ## Purpose
-RAGNEX is a local-first Retrieval-Augmented Generation application for uploading documents, indexing them, retrieving relevant evidence with a hybrid search pipeline, and answering user questions with source-backed responses.
+RAGNEX is a local-first Retrieval-Augmented Generation application for uploading documents, indexing them, retrieving relevant evidence with a hybrid search pipeline and a knowledge graph, and answering user questions with source-backed responses.
 
 The system is split into:
 
-- A React + Vite frontend for ingestion, workspace querying, insights, and ops views.
-- A FastAPI backend that handles upload/indexing, retrieval, answer generation, analytics, and live metrics.
-- A hybrid storage layer built from local Qdrant vectors plus an in-process BM25 corpus.
+- A React + Vite frontend for ingestion, workspace querying, the knowledge graph explorer, insights, and ops views.
+- A FastAPI backend that handles upload/indexing, graph sync, retrieval, answer generation, analytics, and live metrics.
+- A hybrid storage layer built from local Qdrant vectors, an in-process BM25 corpus, and a Neo4j knowledge graph.
 
 ## High-Level Topology
 ```text
@@ -19,10 +19,11 @@ FastAPI Backend
     |
     +--> Upload Pipeline
     |     extract -> chunk -> embed -> store
+    |     -> entity extraction -> Neo4j graph sync
     |
     +--> Query Pipeline
-    |     query expansion -> dense retrieval -> sparse retrieval
-    |     -> reciprocal rank fusion -> cross-encoder rerank -> LLM generation
+    |     query correction -> query expansion -> dense retrieval -> sparse retrieval
+    |     -> reciprocal rank fusion -> graph expansion -> cross-encoder rerank -> LLM generation
     |
     +--> Analytics
     |     workspace history -> insights logs -> metrics middleware
@@ -37,6 +38,7 @@ Storage
     +--> uploads/chunks
     +--> uploads/embeddings
     +--> qdrant_db
+    +--> Neo4j (documents, chunks, entities, relationships)
     +--> workspace_history.json
     +--> insights_log.json
 ```
@@ -44,8 +46,8 @@ Storage
 ## Frontend Layer
 The frontend lives in `frontend/` and is a single-page application with route-based views:
 
-- `Overview`: product-style system summary.
 - `Pipeline`: document ingestion UI.
+- `Knowledge Graph`: explorer for documents, entities and the links between them.
 - `Workspace`: chat/query surface with evidence rail.
 - `Insights`: analytics dashboard built from backend logs.
 - `Ops`: live telemetry dashboard powered by `/metrics`.
@@ -66,6 +68,7 @@ Core backend responsibilities:
 - Produce token-aware chunks with metadata.
 - Generate embeddings.
 - Store vectors in Qdrant and text corpus in BM25 state.
+- Extract entities and relationships with the LLM and sync them into the Neo4j knowledge graph.
 - Execute hybrid retrieval and answer generation.
 - Log retrieval analytics and expose operational metrics.
 
@@ -73,6 +76,7 @@ Main runtime modules:
 
 - `api/`: route modules.
 - `services/`: ingestion, retrieval, generation, storage, logging, observer logic.
+- `graph/`: Neo4j connection, schema, entity extraction, and graph sync.
 - `schemas/` and `models/`: request/response and pipeline metadata models.
 - `core/config.py`: environment-backed settings.
 
@@ -80,6 +84,7 @@ Main runtime modules:
 The application uses a pragmatic local storage model:
 
 - Qdrant local database for dense vector search.
+- Neo4j knowledge graph linking documents, chunks and entities (`SIMILAR_TO` and shared-entity relationships).
 - Pickled BM25 corpus for sparse retrieval.
 - JSON files for user-facing analytics and workspace history.
 - Filesystem artifact directories for raw, extracted, chunked, and embedding outputs.
@@ -93,14 +98,16 @@ This keeps the system easy to run locally, but it also means:
 ## Retrieval Architecture
 The retrieval path is intentionally layered:
 
-1. Expand the user query with the Groq LLM.
-2. Run dense retrieval against Qdrant for each variation.
-3. Run sparse retrieval against BM25 for each variation.
-4. Fuse results with Reciprocal Rank Fusion.
-5. Limit the fused candidate pool.
-6. Rerank candidates with a cross-encoder.
-7. Pass top chunks to the generator LLM.
-8. Return answer, citations, and a computed confidence score.
+1. Correct typos in the query, using indexed document names as hints.
+2. Expand the user query with the Groq LLM.
+3. Run dense retrieval against Qdrant for each variation.
+4. Run sparse retrieval against BM25 for each variation.
+5. Fuse results with Reciprocal Rank Fusion.
+6. Expand through the knowledge graph: follow `SIMILAR_TO` and shared-entity links in Neo4j from the top chunks to add related evidence from connected documents.
+7. Limit the candidate pool.
+8. Rerank candidates with a cross-encoder.
+9. Pass top chunks to the generator LLM.
+10. Return answer, citations, and a computed confidence score.
 
 This is the key quality differentiator in the system.
 
@@ -118,7 +125,7 @@ This split is simple and effective for a single-node local deployment.
 ### Strengths
 - Clear separation of frontend and backend concerns.
 - Good modular decomposition in backend services.
-- Hybrid retrieval pipeline is more capable than naive vector-only search.
+- Hybrid retrieval plus graph expansion is more capable than naive vector-only search.
 - Filesystem artifacts make debugging and auditability easy.
 - Local-first setup reduces operational overhead.
 
@@ -127,12 +134,3 @@ This split is simple and effective for a single-node local deployment.
 - Upload and analytics persistence are file-based, not transactional.
 - The upload endpoint is implemented as SSE on the backend, while the current frontend simulates progress instead of consuming the stream.
 - Document scoping in the workspace depends on UI state instead of an explicit always-visible document selector.
-
-## Recommended Evolution
-If this system grows beyond local/demo scale, the natural next steps are:
-
-- Move Qdrant from local embedded mode to a managed/server deployment.
-- Replace JSON analytics/history with a small relational store.
-- Add explicit document selection and workspace filters in the UI.
-- Consume the upload SSE stream directly in the frontend.
-- Introduce background jobs for ingestion and model-heavy operations.

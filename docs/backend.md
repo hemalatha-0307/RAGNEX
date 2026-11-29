@@ -11,11 +11,12 @@
 - PyMuPDF
 - python-docx
 - pandas
+- Neo4j
 
 ## Backend Responsibilities
 The backend handles four major jobs:
 
-1. Ingest documents into a searchable index.
+1. Ingest documents into a searchable index and the knowledge graph.
 2. Answer questions from retrieved context.
 3. Expose analytics and telemetry data.
 4. Maintain local filesystem and index consistency.
@@ -28,6 +29,7 @@ Mounted routes:
 - `pipeline_router`
 - `workspace_router`
 - `insights_router`
+- `graph_router`
 
 Standalone endpoints:
 
@@ -43,6 +45,7 @@ Standalone endpoints:
 - `EMBEDDING_MODEL`
 - `QDRANT_PATH`
 - `UPLOAD_DIR`
+- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`
 
 Defaults make the app runnable locally, but productionizing would need stronger environment separation.
 
@@ -170,13 +173,15 @@ Search methods:
 
 Pipeline stages:
 
-1. query expansion via Groq
-2. dense retrieval for each variation
-3. sparse retrieval for each variation
-4. reciprocal rank fusion
-5. candidate pool truncation
-6. cross-encoder reranking
-7. top-k unique chunk selection
+1. query correction using indexed document names
+2. query expansion via Groq
+3. dense retrieval for each variation
+4. sparse retrieval for each variation
+5. reciprocal rank fusion
+6. graph expansion through Neo4j (`SIMILAR_TO` and shared-entity links)
+7. candidate pool truncation
+8. cross-encoder reranking
+9. top-k unique chunk selection
 
 Metadata produced:
 
@@ -223,12 +228,23 @@ On deletion of a raw file it:
 
 This keeps the index aligned with file deletion events.
 
+### Knowledge Graph
+`graph/`
+
+- `neo4j_connection.py`: driver setup and health checks
+- `graph_schema.py`: unique constraints and indexes for documents, chunks and entities
+- `entity_extractor.py`: LLM extraction of entities and relationships from each chunk
+- `graph_sync_service.py`: writes documents, chunks, entities and `SIMILAR_TO` links after each upload, as a background task
+- `historical_sync.py`: backfills the graph from documents indexed before it was enabled
+
+`api/graph_routes.py` exposes `/graph/health`, `/graph/stats`, `/graph/subgraph` and `/graph/rebuild`.
+
 ## `/ask` Execution Path
 The `POST /ask` handler performs:
 
 1. optional document inference from query text
 2. explicit document override from `selected_document`
-3. hybrid retrieval
+3. hybrid retrieval with graph expansion
 4. citation assembly
 5. answer generation
 6. confidence calculation
@@ -258,7 +274,7 @@ The window resets on every `/metrics` read, which is well-suited to polling dash
 
 ## Backend Strengths
 - Clean service decomposition.
-- Solid hybrid retrieval architecture.
+- Solid hybrid retrieval architecture, with a knowledge graph for cross-document context.
 - Good local debuggability through persisted artifacts.
 - Useful separation between user-facing history and retrieval analytics.
 - Observer-based cleanup helps prevent stale index state.
@@ -269,10 +285,3 @@ The window resets on every `/metrics` read, which is well-suited to polling dash
 - Analytics are computed on read from flat files, which will not scale far.
 - Retrieval quality for tables and CSVs is limited by plain text conversion.
 - Several heavy ML models load at startup.
-
-## Recommended Backend Improvements
-- Replace local Qdrant mode with a server deployment.
-- Move JSON history/logs into a database.
-- Add structured table extraction for CSVs and PDFs with tables.
-- Decouple ingestion into background tasks.
-- Add better source filtering and calibrated confidence scoring.

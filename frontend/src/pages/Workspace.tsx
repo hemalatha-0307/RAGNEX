@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Send, User, Sparkles, FileText, ArrowUpRight, Zap, Target, Search,
-  Clock, MessageSquare, ChevronRight, BookOpen, BadgeCheck, Menu, Trash2, X
+  Send, User, Sparkles, ArrowUpRight, Zap,
+  Clock, MessageSquare, ChevronRight, Menu, Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
@@ -88,7 +88,7 @@ export default function Workspace({ userEmail }: { userEmail: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [activeCitations, setActiveCitations] = useState<Citation[] | null>(null);
-  const [activeDocument, setActiveDocument] = useState<string | null>(null);
+  const [activeDocument] = useState<string | null>(null);
   
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   

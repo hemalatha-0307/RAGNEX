@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, User, Sparkles, FileText, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { User, Sparkles, FileText, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { cn } from '../lib/utils';

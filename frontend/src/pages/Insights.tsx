@@ -1,13 +1,13 @@
 import { useEffect, useState, useMemo } from 'react';
 import { 
-  CheckCircle, FileText, Activity, Zap, Info, Clock, Hash, AlertTriangle, 
+  CheckCircle, FileText, Activity, Zap, Hash, AlertTriangle, 
   Database, Layers, Cpu, Globe, ArrowUpRight, RefreshCcw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  PieChart, Pie, Cell, Label
+  PieChart, Pie, Cell
 } from 'recharts';
 import { cn } from '../lib/utils';
 import { useInsightsRail } from '../context/InsightsRailContext';
@@ -61,7 +61,7 @@ const getVal = (obj: any, path: string, fallback: any = 0) => {
 // --- Page ---
 
 export default function Insights() {
-  const { setContent, setIsOpen, isOpen } = useInsightsRail();
+  const { setContent } = useInsightsRail();
 
   const [summary, setSummary] = useState<any>(null);
   const [retrieval, setRetrieval] = useState<any>(null);

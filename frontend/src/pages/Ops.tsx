@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { TerminalSquare, Activity, Zap, ServerCrash, Cpu, Database, Network, RefreshCw } from 'lucide-react';
+import { TerminalSquare, Activity, Zap, ServerCrash, Cpu, Network, RefreshCw } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { motion } from 'framer-motion';
 import axios from 'axios';
