@@ -10,6 +10,14 @@ Most RAG demos run one vector search and hope the right chunk comes back. RAGNEX
 
 🏆 **1st place, Synthetix 4.0 (VIT Chennai), out of 350+ teams.** Hybrid RAG (vector + graph database) with verified citations.
 
+## 📸 Screenshots
+
+<p align="center"><b>Workspace: answers with citations and an evidence rail</b><br/><img src="docs/screenshots/2_workspace.jpg" alt="Workspace with cited answer" width="100%"/></p>
+
+| Ingestion pipeline | Insights dashboard |
+|---|---|
+| ![Ingestion pipeline](docs/screenshots/1_pipeline.jpg) | ![Insights dashboard](docs/screenshots/3_insights.jpg) |
+
 ---
 
 ## ⚙️ How it works
